@@ -53,7 +53,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
                             FilterChip(
                                 selected = vm.theme == value,
-                                onClick = { vm.setTheme(value) },
+                                onClick = { vm.updateTheme(value) },
                                 label = { Text(label) },
                             )
                         }
@@ -70,7 +70,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                     Slider(
                         value = vm.fontSize.toFloat(),
-                        onValueChange = { vm.setFontSize(it.toInt()) },
+                        onValueChange = { vm.updateFontSize(it.toInt()) },
                         valueRange = 10f..24f,
                         steps = 13,
                     )
@@ -83,25 +83,25 @@ fun SettingsScreen(vm: AppViewModel) {
                         "Word wrap",
                         "Wrap long lines instead of scrolling sideways",
                         vm.wrap,
-                        vm::setWrap,
+                        vm::updateWrap,
                     )
                     SettingSwitch(
                         "Line numbers",
                         "Show a gutter with line numbers",
                         vm.lineNumbers,
-                        vm::setLineNumbers,
+                        vm::updateLineNumbers,
                     )
                     SettingSwitch(
                         "Autosave",
                         "Write changes to disk one second after you stop typing",
                         vm.autosave,
-                        vm::setAutosave,
+                        vm::updateAutosave,
                     )
                     SettingSwitch(
                         "Symbol bar",
                         "Show the scrollable key strip above the keyboard",
                         vm.softToolbar,
-                        vm::setSoftToolbar,
+                        vm::updateSoftToolbar,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text("Tab width", style = MaterialTheme.typography.bodyMedium)
@@ -110,7 +110,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         listOf(2, 3, 4, 8).forEach { size ->
                             FilterChip(
                                 selected = vm.tabSize == size,
-                                onClick = { vm.setTabSize(size) },
+                                onClick = { vm.updateTabSize(size) },
                                 label = { Text("$size") },
                             )
                         }

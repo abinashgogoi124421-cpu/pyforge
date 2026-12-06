@@ -61,37 +61,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var softToolbar by mutableStateOf(prefs.softToolbar)
         private set
 
-    fun setTheme(value: String) {
+    fun updateTheme(value: String) {
         theme = value
         prefs.theme = value
     }
 
-    fun setFontSize(value: Int) {
+    fun updateFontSize(value: Int) {
         fontSize = value.coerceIn(10, 28)
         prefs.fontSize = fontSize
     }
 
-    fun setTabSize(value: Int) {
+    fun updateTabSize(value: Int) {
         tabSize = value.coerceIn(2, 8)
         prefs.tabSize = tabSize
     }
 
-    fun setWrap(value: Boolean) {
+    fun updateWrap(value: Boolean) {
         wrap = value
         prefs.wrap = value
     }
 
-    fun setLineNumbers(value: Boolean) {
+    fun updateLineNumbers(value: Boolean) {
         lineNumbers = value
         prefs.lineNumbers = value
     }
 
-    fun setAutosave(value: Boolean) {
+    fun updateAutosave(value: Boolean) {
         autosave = value
         prefs.autosave = value
     }
 
-    fun setSoftToolbar(value: Boolean) {
+    fun updateSoftToolbar(value: Boolean) {
         softToolbar = value
         prefs.softToolbar = value
     }
