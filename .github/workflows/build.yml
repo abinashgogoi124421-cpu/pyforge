@@ -1,0 +1,155 @@
+name: Build PyForge APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Signed release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Chaquopy compiles the app's .py files and resolves build-time wheels
+      # with a host Python whose major.minor version matches the app (3.12).
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute version
+        run: |
+          set -euo pipefail
+          echo "VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VERSION_NAME=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION_NAME=0.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+
+      # Uses repository secrets when present. Otherwise generates a fresh
+      # keystore so that every workflow run still produces an installable,
+      # release-signed APK. The generated key is uploaded as an artifact:
+      # download it and store it as KEYSTORE_BASE64 to keep one stable
+      # identity across future builds.
+      - name: Prepare release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signing"
+
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing/release.jks"
+            STORE_PASS="$SECRET_STORE_PASS"
+            ALIAS="${SECRET_ALIAS:-release}"
+            KEY_PASS="${SECRET_KEY_PASS:-$SECRET_STORE_PASS}"
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          else
+            STORE_PASS="$(openssl rand -hex 16)"
+            ALIAS="pyforge"
+            KEY_PASS="$STORE_PASS"
+            keytool -genkeypair \
+              -keystore "$RUNNER_TEMP/signing/release.jks" \
+              -storetype PKCS12 \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -alias "$ALIAS" \
+              -keyalg RSA \
+              -keysize 4096 \
+              -validity 10000 \
+              -dname "CN=PyForge, OU=Android, O=PyForge, L=Guwahati, ST=Assam, C=IN"
+            {
+              echo "PyForge release signing key"
+              echo "Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "storePassword=$STORE_PASS"
+              echo "keyAlias=$ALIAS"
+              echo "keyPassword=$KEY_PASS"
+            } > "$RUNNER_TEMP/signing/credentials.txt"
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "storeFile=$RUNNER_TEMP/signing/release.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/key.properties
+
+      - name: Back up generated signing key
+        if: steps.signing.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyforge-signing-key-DO-NOT-SHARE
+          path: ${{ runner.temp }}/signing/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Assemble release
+        working-directory: android
+        run: |
+          bash ./gradlew assembleRelease \
+            -PversionCode="$VERSION_CODE" \
+            -PversionName="$VERSION_NAME" \
+            --stacktrace
+
+      - name: Collect and verify APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          APK="$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -n "$APK"
+          OUT="dist/PyForge-${VERSION_NAME}-${VERSION_CODE}.apk"
+          cp "$APK" "$OUT"
+          ls -lh dist
+
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}" -path '*/build-tools/*/apksigner' -type f -print -quit 2>/dev/null || true)"
+          if [ -n "$APKSIGNER" ]; then
+            echo "Verifying with $APKSIGNER"
+            "$APKSIGNER" verify --print-certs "$OUT" | head -n 12
+          else
+            echo "apksigner not found; skipping verification"
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyforge-apk-${{ env.VERSION_NAME }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

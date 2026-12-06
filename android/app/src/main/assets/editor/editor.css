@@ -1,0 +1,214 @@
+:root {
+    --bg: #f6f8fa;
+    --fg: #101820;
+    --gutter-bg: #eef2f6;
+    --gutter-fg: #8091a0;
+    --border: #d7dfe6;
+    --caret: #0c7c55;
+    --selection: rgba(12, 124, 85, 0.18);
+    --active-line: rgba(12, 124, 85, 0.07);
+    --match: rgba(12, 124, 85, 0.22);
+
+    --kw: #8f2c8f;
+    --str: #2f7d32;
+    --num: #8a5a00;
+    --com: #8a97a3;
+    --fn: #2459b8;
+    --op: #3b4450;
+    --var: #b83232;
+    --builtin: #0a6f86;
+    --meta: #8a5a00;
+}
+
+body.dark {
+    --bg: #0b0f14;
+    --fg: #e6edf3;
+    --gutter-bg: #0d1319;
+    --gutter-fg: #56677a;
+    --border: #1e2a35;
+    --caret: #43e19b;
+    --selection: rgba(67, 225, 155, 0.18);
+    --active-line: rgba(67, 225, 155, 0.05);
+    --match: rgba(67, 225, 155, 0.2);
+
+    --kw: #c792ea;
+    --str: #a5e075;
+    --num: #f2b84b;
+    --com: #61748a;
+    --fn: #7cc7ff;
+    --op: #b6c2cf;
+    --var: #ff8b9a;
+    --builtin: #43e19b;
+    --meta: #f2b84b;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+}
+
+#code {
+    display: none;
+}
+
+.CodeMirror {
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--editor-font-size, 14px);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+.CodeMirror-scroll {
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 18vh;
+}
+
+.CodeMirror-lines {
+    padding: 10px 0;
+}
+
+.CodeMirror-gutters {
+    background: var(--gutter-bg);
+    border-right: 1px solid var(--border);
+}
+
+.CodeMirror-linenumber {
+    color: var(--gutter-fg);
+    padding: 0 8px 0 6px;
+}
+
+.CodeMirror-cursor {
+    border-left: 2px solid var(--caret);
+}
+
+.CodeMirror-selected,
+.CodeMirror-focused .CodeMirror-selected {
+    background: var(--selection) !important;
+}
+
+.CodeMirror-activeline-background {
+    background: var(--active-line);
+}
+
+.CodeMirror-matchingbracket {
+    color: var(--builtin) !important;
+    background: var(--match);
+    outline: none;
+}
+
+.CodeMirror-nonmatchingbracket {
+    color: var(--var) !important;
+}
+
+.CodeMirror-foldmarker {
+    color: var(--builtin);
+    text-shadow: none;
+    background: var(--gutter-bg);
+    border-radius: 6px;
+    padding: 0 6px;
+    font-family: monospace;
+}
+
+.CodeMirror-foldgutter-open,
+.CodeMirror-foldgutter-folded {
+    color: var(--gutter-fg);
+}
+
+.cm-s-pyforge .CodeMirror-guttermarker-subtle {
+    color: var(--gutter-fg);
+}
+
+.cm-s-pyforge .cm-keyword { color: var(--kw); font-weight: 600; }
+.cm-s-pyforge .cm-builtin { color: var(--builtin); }
+.cm-s-pyforge .cm-atom { color: var(--var); }
+.cm-s-pyforge .cm-number { color: var(--num); }
+.cm-s-pyforge .cm-def { color: var(--fn); }
+.cm-s-pyforge .cm-variable { color: var(--fg); }
+.cm-s-pyforge .cm-variable-2 { color: var(--fn); }
+.cm-s-pyforge .cm-variable-3,
+.cm-s-pyforge .cm-type { color: var(--builtin); }
+.cm-s-pyforge .cm-property { color: var(--fn); }
+.cm-s-pyforge .cm-operator { color: var(--op); }
+.cm-s-pyforge .cm-string { color: var(--str); }
+.cm-s-pyforge .cm-string-2 { color: var(--str); }
+.cm-s-pyforge .cm-comment { color: var(--com); font-style: italic; }
+.cm-s-pyforge .cm-meta { color: var(--meta); }
+.cm-s-pyforge .cm-qualifier { color: var(--fn); }
+.cm-s-pyforge .cm-tag { color: var(--kw); }
+.cm-s-pyforge .cm-attribute { color: var(--fn); }
+.cm-s-pyforge .cm-link { color: var(--fn); text-decoration: underline; }
+.cm-s-pyforge .cm-url { color: var(--str); }
+.cm-s-pyforge .cm-header { color: var(--builtin); font-weight: 700; }
+.cm-s-pyforge .cm-quote { color: var(--com); font-style: italic; }
+.cm-s-pyforge .cm-error { color: #ff6b6b; border-bottom: 1px dotted #ff6b6b; }
+
+.CodeMirror-dialog {
+    background: var(--gutter-bg);
+    color: var(--fg);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 10px;
+    font-family: monospace;
+    font-size: 13px;
+}
+
+.CodeMirror-dialog input {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    outline: none;
+    font-family: monospace;
+}
+
+.CodeMirror-dialog button {
+    background: var(--gutter-bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+
+.CodeMirror-hints {
+    background: var(--gutter-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--fg);
+    font-family: monospace;
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.CodeMirror-hint {
+    padding: 4px 8px;
+}
+
+li.CodeMirror-hint-active {
+    background: var(--selection);
+    color: var(--fg);
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
