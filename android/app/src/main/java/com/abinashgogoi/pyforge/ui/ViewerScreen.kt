@@ -242,7 +242,7 @@ private fun ImageViewer(node: com.abinashgogoi.pyforge.core.FileNode) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AndroidColor.BLACK),
+            .background(androidx.compose.ui.graphics.Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         if (!state.first) {

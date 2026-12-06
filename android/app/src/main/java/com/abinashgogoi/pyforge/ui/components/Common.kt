@@ -50,7 +50,7 @@ fun PfTopBar(
         if (onBack != null) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.ArrowBack,
+                    imageVector = androidx.compose.material.icons.automirrored.filled.ArrowBack,
                     contentDescription = "Back",
                 )
             }
