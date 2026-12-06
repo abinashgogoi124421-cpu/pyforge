@@ -550,7 +550,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importDocument(uri: Uri, name: String) {
-        val dir = currentWorkspaceDir() ?: return
+        // Importing from a device folder always lands in the workspace root.
+        val dir = currentWorkspaceDir() ?: workspace.root
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 val stream = getApplication<Application>().contentResolver.openInputStream(uri)

@@ -31,12 +31,12 @@ private val TEXT_EXT = setOf(
     "htm", "css", "js", "mjs", "ts", "jsx", "tsx", "yaml", "yml", "toml", "ini", "cfg",
     "conf", "log", "sh", "bash", "zsh", "bat", "ps1", "kt", "kts", "java", "c", "h",
     "cpp", "hpp", "cc", "rs", "go", "rb", "php", "sql", "gradle", "properties", "env",
-    "gitignore", "dockerfile", "makefile", "r", "lua", "swift", "dart", "vue", "svelte",
+    "gitignore", "dockerfile", "makefile", "r", "lua", "swift", "dart", "vue", "svelte", "svg",
     "tex", "bib", "rst", "srt", "vtt", "diff", "patch", "pl", "scala", "clj", "ex",
     "exs", "erl", "hs", "ml", "nim", "zig", "asm", "s", "v", "sv", "vhd", "ino",
 )
 
-private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "svg")
+private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif")
 private val PDF_EXT = setOf("pdf")
 
 val DATE: SimpleDateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())

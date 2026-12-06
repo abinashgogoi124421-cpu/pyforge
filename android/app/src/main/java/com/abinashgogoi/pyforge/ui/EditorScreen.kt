@@ -67,11 +67,17 @@ import com.abinashgogoi.pyforge.ui.components.PfTopBar
 import com.abinashgogoi.pyforge.ui.theme.MonoStyle
 
 @Composable
-fun EditorScreen(vm: AppViewModel) {
+fun EditorScreen(vm: AppViewModel, visible: Boolean = true) {
     var editor by remember { mutableStateOf<EditorController?>(null) }
     var cursorLine by remember { mutableIntStateOf(1) }
     var cursorColumn by remember { mutableIntStateOf(1) }
     var moreMenu by remember { mutableStateOf(false) }
+
+    // The WebView is kept alive while other tabs are shown; refresh its layout
+    // when it becomes visible again.
+    LaunchedEffect(visible) {
+        if (visible) editor?.refresh()
+    }
 
     val file = vm.activeFile
 
@@ -102,11 +108,13 @@ fun EditorScreen(vm: AppViewModel) {
                 IconButton(onClick = { editor?.selectAll() }) {
                     Text("⌘", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { vm.saveActive() }) {
+                IconButton(onClick = { flushDoc(editor, vm) { vm.saveActive() } }) {
                     Icon(Icons.Default.Check, contentDescription = "Save", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(
-                    onClick = { if (vm.running) vm.stopRun() else vm.requestRun(false) },
+                    onClick = {
+                        if (vm.running) vm.stopRun() else flushDoc(editor, vm) { vm.requestRun(false) }
+                    },
                 ) {
                     if (vm.running) {
                         Icon(Icons.Default.Close, contentDescription = "Stop", tint = MaterialTheme.colorScheme.error)
@@ -123,7 +131,7 @@ fun EditorScreen(vm: AppViewModel) {
                             text = { Text("Run with arguments…") },
                             onClick = {
                                 moreMenu = false
-                                vm.requestRun(true)
+                                flushDoc(editor, vm) { vm.requestRun(true) }
                             },
                         )
                         DropdownMenuItem(
@@ -169,8 +177,8 @@ fun EditorScreen(vm: AppViewModel) {
                     cursorLine = line
                     cursorColumn = column
                 },
-                onSave = { vm.saveActive() },
-                onRun = { vm.requestRun(false) },
+                onSave = { flushDoc(editor, vm) { vm.saveActive() } },
+                onRun = { flushDoc(editor, vm) { vm.requestRun(false) } },
             )
             if (vm.openingFile) {
                 Box(
@@ -191,6 +199,18 @@ fun EditorScreen(vm: AppViewModel) {
         if (vm.consoleVisible) {
             ConsolePanel(vm, Modifier.height(218.dp))
         }
+    }
+}
+
+/** Pull the live document out of CodeMirror before saving or running. */
+private fun flushDoc(editor: EditorController?, vm: AppViewModel, then: () -> Unit) {
+    if (editor == null) {
+        then()
+        return
+    }
+    editor.getDoc { text ->
+        vm.onEditorChange(text)
+        then()
     }
 }
 

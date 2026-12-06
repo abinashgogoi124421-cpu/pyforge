@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.List
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun PyForgeRoot(vm: AppViewModel) {
@@ -72,9 +74,21 @@ fun PyForgeRoot(vm: AppViewModel) {
             ) {
                 when (vm.screen) {
                     Screen.Files -> FilesScreen(vm)
-                    Screen.Editor -> EditorScreen(vm)
                     Screen.Packages -> PackagesScreen(vm)
                     Screen.Settings -> SettingsScreen(vm)
+                    // The editor is hosted below so its WebView survives tab switches.
+                    Screen.Editor -> Unit
+                }
+
+                val editorVisible = vm.screen == Screen.Editor
+                Box(
+                    modifier = if (editorVisible) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.size(0.dp)
+                    },
+                ) {
+                    EditorScreen(vm, visible = editorVisible)
                 }
             }
         }

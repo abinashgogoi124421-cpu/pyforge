@@ -143,7 +143,7 @@ private fun TextViewer(node: com.abinashgogoi.pyforge.core.FileNode, onLoaded: (
     }
 
     val lines = remember(text) { text!!.lines().take(5000) }
-    val truncated = (text!!.length > 2 * 1024 * 1024) || text!!.lines().size > 5000
+    val truncated = node.size > 2L * 1024 * 1024 || text!!.lines().size > 5000
 
     Column(Modifier.fillMaxSize()) {
         if (truncated) {
@@ -231,10 +231,12 @@ private fun HexViewer(node: com.abinashgogoi.pyforge.core.FileNode) {
 @Composable
 private fun ImageViewer(node: com.abinashgogoi.pyforge.core.FileNode) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(null, node.path) {
-        value = withContext(Dispatchers.IO) {
+    // first = decode finished, second = bitmap (null when unsupported)
+    val state by produceState<Pair<Boolean, Bitmap?>>(false to null, node.path) {
+        val decoded = withContext(Dispatchers.IO) {
             runCatching { decodeImage(context, node, 2048) }.getOrNull()
         }
+        value = true to decoded
     }
 
     Box(
@@ -243,14 +245,30 @@ private fun ImageViewer(node: com.abinashgogoi.pyforge.core.FileNode) {
             .background(AndroidColor.BLACK),
         contentAlignment = Alignment.Center,
     ) {
-        val image = bitmap
-        if (image == null) {
+        if (!state.first) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            return@Box
+        }
+        val image = state.second
+        if (image == null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Can't preview this image",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "This Android version may not support the format.",
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             return@Box
         }
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
-        val state = rememberTransformableState { zoomChange, panChange, _ ->
+        val transform = rememberTransformableState { zoomChange, panChange, _ ->
             scale = (scale * zoomChange).coerceIn(1f, 7f)
             offset = if (scale > 1f) offset + panChange else Offset.Zero
         }
@@ -267,7 +285,7 @@ private fun ImageViewer(node: com.abinashgogoi.pyforge.core.FileNode) {
                     translationY = offset.y,
                 )
                 .pointInputReset { scale = 1f; offset = Offset.Zero }
-                .transformable(state),
+                .transformable(transform),
         )
         Text(
             if (scale > 1.01f) "double-tap to reset" else "pinch to zoom",
