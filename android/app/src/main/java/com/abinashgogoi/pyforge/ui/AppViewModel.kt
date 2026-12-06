@@ -2,6 +2,7 @@ package com.abinashgogoi.pyforge.ui
 
 import android.app.Application
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -23,6 +24,7 @@ import com.abinashgogoi.pyforge.core.extensionOf
 import com.abinashgogoi.pyforge.core.kindOf
 import com.abinashgogoi.pyforge.py.InstallResult
 import com.abinashgogoi.pyforge.py.InstalledPackage
+import com.abinashgogoi.pyforge.py.ExtrasInfo
 import com.abinashgogoi.pyforge.py.LookupResult
 import com.abinashgogoi.pyforge.py.PipManager
 import com.abinashgogoi.pyforge.py.PlanResult
@@ -169,6 +171,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var installLog by mutableStateOf<List<String>>(emptyList())
         private set
+    var extras by mutableStateOf<List<ExtrasInfo>>(emptyList())
+        private set
+    var extrasBusy by mutableStateOf(false)
+        private set
+    val deviceAbi: String = Build.SUPPORTED_ABIS.firstOrNull {
+        it == "arm64-v8a" || it == "x86_64"
+    } ?: "arm64-v8a"
 
     // ------------------------------------------------------------------- misc
     var pythonVersion by mutableStateOf("Python 3.12")
@@ -186,6 +195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshFiles()
         refreshDeviceRoots()
         refreshInstalled()
+        refreshExtras()
         refreshStats()
         viewModelScope.launch(Dispatchers.IO) {
             val version = runCatching { PyRuntime.pythonVersion() }.getOrDefault("Python 3.12")
@@ -823,6 +833,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { pip.uninstall(name) }
             notify(if (result.ok) "Removed $name" else result.error ?: "Uninstall failed")
+            refreshInstalled()
+        }
+    }
+
+    // ------------------------------------------------------------ ML extras
+    fun refreshExtras() {
+        viewModelScope.launch {
+            extras = withContext(Dispatchers.IO) {
+                runCatching { pip.extras(deviceAbi) }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    fun installExtras(name: String) {
+        if (running) {
+            notify("Stop the running program first")
+            return
+        }
+        if (extrasBusy) return
+        extrasBusy = true
+        installLog = emptyList()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { pip.installExtras(name, deviceAbi) }
+            extrasBusy = false
+            installLog = result.log
+            if (result.ok) {
+                notify("$name installed")
+                refreshExtras()
+                refreshInstalled()
+            } else {
+                notify(result.error ?: "Install failed")
+            }
+        }
+    }
+
+    fun removeExtras(name: String) {
+        if (running) {
+            notify("Stop the running program first")
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { pip.removeExtras(name) }
+            notify(if (result.ok) "Removed $name" else result.error ?: "Remove failed")
+            refreshExtras()
             refreshInstalled()
         }
     }

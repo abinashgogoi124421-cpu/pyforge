@@ -75,18 +75,22 @@ If the script is blocked in `input()`, cancel unblocks it with `EOFError`.
    `files/python-site` (zip-slip guarded).
 5. `sys.path` is prepended with that folder on every run.
 
-Native wheels are intentionally **not** installed at runtime: the ABI/NDK
-combination is fragile and devices vary. Add those to the `chaquopy.pip` block
-so they are compiled for both shipped ABIs.
+Native wheels are intentionally **not** built at runtime: there is no compiler
+or NDK on the device. The base APK bundles the common ones (`numpy`, `pillow`,
+`requests`, `pyyaml`, …). Heavy options such as **pandas** are published as
+prebuilt Android wheels in GitHub Releases and installed on demand from
+**Packages ▸ Installed ▸ Optional ML extras**; the download is SHA-256 checked
+and unpacked into the same private `site-packages` folder.
 
 ## Build with GitHub Actions (recommended)
 
-Every push to `main` builds a debug APK:
+Every push to `main` builds a **signed release APK** and uploads it as an
+artifact (`pyforge-apk-<version>`):
 
 ```bash
 gh run list --limit 1
 gh run watch
-gh run download --name pyforge-<version>-<run>
+gh run download --name pyforge-apk-<version>
 ```
 
 Tag a release to attach signed APKs to a GitHub Release:
@@ -164,7 +168,8 @@ Rebuild. Verify the package appears under **Packages ▸ Built into the app**.
 - `multiprocessing` is largely unavailable on Android; use `multiprocessing.dummy`
   or threads.
 - There is no terminal emulator, `pip` binary, or native compiler on-device.
-- Runtime package installs are pure-Python only, by design.
+- Runtime PyPI installs are pure-Python only; native choices come from the
+  curated **ML extras** catalog (prebuilt, hash-verified).
 - Files in the workspace are app-private. Use import/export or the device
   browser to move them.
 - The editor loads CodeMirror in a WebView. Very large files (>4 MB) open

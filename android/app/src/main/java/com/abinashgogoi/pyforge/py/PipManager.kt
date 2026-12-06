@@ -60,6 +60,18 @@ data class InstallResult(
 
 data class SimpleResult(val ok: Boolean, val error: String? = null)
 
+data class ExtrasInfo(
+    val name: String,
+    val title: String,
+    val version: String,
+    val summary: String,
+    val size: Long,
+    val supported: Boolean,
+    val installed: Boolean,
+    val installedVersion: String,
+    val abi: String,
+)
+
 /**
  * Bridges the UI to pyforge_pip.py. All calls block; run them on Dispatchers.IO.
  */
@@ -172,6 +184,66 @@ class PipManager(
 
     fun clearCache() {
         runCatching { PyRuntime.callJson("pyforge_pip", "clear_cache_json", workspace.wheelCache.absolutePath) }
+    }
+
+    // ------------------------------------------------------------ ML extras
+    fun extras(abi: String): List<ExtrasInfo> {
+        val json = runCatching {
+            PyRuntime.callJson("pyforge_pip", "extras_json", workspace.siteDir.absolutePath, abi)
+        }.getOrElse { return emptyList() }
+        return runCatching {
+            val root = JSONObject(json)
+            val array = root.optJSONArray("extras") ?: return emptyList()
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    add(
+                        ExtrasInfo(
+                            name = item.optString("name"),
+                            title = item.optString("title"),
+                            version = item.optString("version"),
+                            summary = item.optString("summary"),
+                            size = item.optLong("size"),
+                            supported = item.optBoolean("supported"),
+                            installed = item.optBoolean("installed"),
+                            installedVersion = item.optString("installedVersion"),
+                            abi = item.optString("abi"),
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun installExtras(name: String, abi: String): InstallResult {
+        val json = runCatching {
+            PyRuntime.callJson(
+                "pyforge_pip",
+                "install_extras_json",
+                name,
+                workspace.siteDir.absolutePath,
+                workspace.wheelCache.absolutePath,
+                abi,
+            )
+        }.getOrElse { return InstallResult(false, it.message ?: "Python runtime error") }
+        return runCatching {
+            val root = JSONObject(json)
+            InstallResult(
+                ok = root.optBoolean("ok", false),
+                error = root.optString("error").takeIf { it.isNotBlank() },
+                log = stringList(root.optJSONArray("log")),
+            )
+        }.getOrElse { InstallResult(false, it.message ?: "Could not parse extras result") }
+    }
+
+    fun removeExtras(name: String): SimpleResult {
+        val json = runCatching {
+            PyRuntime.callJson("pyforge_pip", "remove_extras_json", name, workspace.siteDir.absolutePath)
+        }.getOrElse { return SimpleResult(false, it.message) }
+        return runCatching {
+            val root = JSONObject(json)
+            SimpleResult(root.optBoolean("ok", false), root.optString("error").takeIf { it.isNotBlank() })
+        }.getOrElse { SimpleResult(false, it.message) }
     }
 
     private fun parseLookup(json: String): LookupResult {

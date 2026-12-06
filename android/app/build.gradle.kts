@@ -104,6 +104,8 @@ chaquopy {
         pip {
             // Bundled batteries. Everything here is available offline.
             // Add more build-time packages here if a package needs native code.
+            // Heavy ML packages (for example pandas) are installed on demand from
+            // the "ML extras" catalog so the base APK stays small and builds fast.
             install("numpy")
             install("pillow")
             install("requests")

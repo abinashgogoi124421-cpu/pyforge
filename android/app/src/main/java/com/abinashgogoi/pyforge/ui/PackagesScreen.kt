@@ -60,12 +60,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abinashgogoi.pyforge.core.humanSize
+import com.abinashgogoi.pyforge.py.ExtrasInfo
 import com.abinashgogoi.pyforge.py.InstalledPackage
 import com.abinashgogoi.pyforge.py.LookupResult
 import com.abinashgogoi.pyforge.ui.components.EmptyState
 import com.abinashgogoi.pyforge.ui.components.IconAction
 import com.abinashgogoi.pyforge.ui.components.PfTopBar
 import com.abinashgogoi.pyforge.ui.theme.PfAmber
+import com.abinashgogoi.pyforge.ui.theme.PfBlue
 import com.abinashgogoi.pyforge.ui.theme.PfGreen
 
 @Composable
@@ -76,7 +78,7 @@ fun PackagesScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         PfTopBar(
             title = "Packages",
-            subtitle = "${vm.installed.size} importable packages · pure-Python installs",
+            subtitle = "${vm.installed.size} importable packages · pure-Python + ML extras",
             actions = {
                 IconAction(Icons.Default.Refresh, "Refresh") { vm.refreshInstalled() }
             },
@@ -184,7 +186,7 @@ private fun InstalledTab(vm: AppViewModel, onUninstall: (InstalledPackage) -> Un
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    if (vm.installed.isEmpty()) {
+    if (vm.installed.isEmpty() && vm.extras.isEmpty()) {
         EmptyState(
             title = "No packages yet",
             body = "Built-in batteries appear here after the first launch. Add pure-Python packages from the PyPI tab.",
@@ -201,6 +203,16 @@ private fun InstalledTab(vm: AppViewModel, onUninstall: (InstalledPackage) -> Un
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
+        if (vm.extras.isNotEmpty()) {
+            item { PackageHeader("Optional ML extras") }
+            items(vm.extras, key = { "extra-${it.name}" }) { extra ->
+                ExtrasRow(vm, extra)
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 18.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                )
+            }
+        }
         if (userPackages.isNotEmpty()) {
             item { PackageHeader("Installed by you") }
             items(userPackages, key = { "user-${it.name}" }) { pkg ->
@@ -220,6 +232,74 @@ private fun InstalledTab(vm: AppViewModel, onUninstall: (InstalledPackage) -> Un
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ExtrasRow(vm: AppViewModel, extra: ExtrasInfo) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = PfBlue.copy(alpha = 0.15f),
+            modifier = Modifier.size(38.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    "ML",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = PfBlue,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(extra.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (extra.installed) extra.installedVersion.ifBlank { extra.version } else extra.version,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                extra.summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                when {
+                    !extra.supported -> "Not available for ${extra.abi}"
+                    extra.installed -> "Installed on this device"
+                    else -> "One-time download · ${humanSize(extra.size)}"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (extra.supported) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        when {
+            vm.extrasBusy -> CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            extra.installed -> OutlinedButton(
+                onClick = { vm.removeExtras(extra.name) },
+                shape = RoundedCornerShape(12.dp),
+            ) { Text("Remove") }
+            else -> Button(
+                onClick = { vm.installExtras(extra.name) },
+                enabled = extra.supported,
+                shape = RoundedCornerShape(12.dp),
+            ) { Text("Install") }
         }
     }
 }

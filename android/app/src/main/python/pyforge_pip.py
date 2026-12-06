@@ -11,6 +11,7 @@ objects.
 """
 
 import hashlib
+import importlib.util as importlib_util
 import json
 import os
 import re
@@ -593,3 +594,117 @@ def clear_cache_json(cache):
         return json.dumps({"ok": True})
     except Exception as exc:
         return json.dumps({"ok": False, "error": str(exc)})
+
+
+# --------------------------------------------------------------------------- #
+# On-demand extras
+#
+# Heavy packages with native code cannot be built on the device, so they are
+# published as prebuilt Android wheels in GitHub Releases. The base APK stays
+# small; users download an extra only if they need it.
+# --------------------------------------------------------------------------- #
+
+EXTRAS = {
+    "pandas": {
+        "title": "pandas",
+        "version": "2.1.3",
+        "summary": "Dataframes and data analysis (numpy is already bundled).",
+        "requires": "numpy",
+        "remove": ["pandas", "python-dateutil", "pytz", "tzdata", "six"],
+        "abi": {
+            "arm64-v8a": {
+                "url": "https://github.com/abinashgogoi124421-cpu/pyforge/releases/download/extras-v1/pandas-arm64-v8a.zip",
+                "sha256": "8f1752289399b893b182bed49ea0cca20340a89cba39a60b65a2132b2567ddad",
+                "size": 11385561,
+            },
+            "x86_64": {
+                "url": "https://github.com/abinashgogoi124421-cpu/pyforge/releases/download/extras-v1/pandas-x86_64.zip",
+                "sha256": "b30dac2e0db5f2a58c68a626e1f90c7a49dfed86e86ed2b069611e456677d1be",
+                "size": 12586266,
+            },
+        },
+    },
+}
+
+
+def _extras_spec(name):
+    spec = EXTRAS.get((name or "").strip().lower())
+    if not spec:
+        raise PipError("Unknown extra: %s" % name)
+    return spec
+
+
+def extras_json(target, abi):
+    items = []
+    for name, spec in EXTRAS.items():
+        entry = spec["abi"].get(abi)
+        dist = _find_dist_info(_safe_target(target), name)
+        installed_version = ""
+        if dist:
+            installed_version = _read_metadata(os.path.join(dist, "METADATA")).get("version", "")
+        items.append(
+            {
+                "name": name,
+                "title": spec["title"],
+                "version": spec["version"],
+                "summary": spec["summary"],
+                "requires": spec.get("requires", ""),
+                "size": entry.get("size", 0) if entry else 0,
+                "supported": entry is not None,
+                "installed": bool(dist),
+                "installedVersion": installed_version,
+                "abi": abi,
+            }
+        )
+    return json.dumps({"ok": True, "extras": items}, ensure_ascii=False)
+
+
+def install_extras_json(name, target, cache, abi, bridge=None):
+    log = []
+    try:
+        spec = _extras_spec(name)
+        entry = spec["abi"].get(abi)
+        if not entry:
+            raise PipError("%s is not available for %s" % (spec["title"], abi or "this ABI"))
+
+        requirement = spec.get("requires")
+        if requirement and importlib_util.find_spec(requirement) is None:
+            raise PipError("%s is required but not available" % requirement)
+
+        target = _safe_target(target)
+        os.makedirs(cache, exist_ok=True)
+        archive = os.path.join(cache, "%s-%s.zip" % (name, abi))
+
+        log.append("Downloading %s %s for %s" % (spec["title"], spec["version"], abi))
+        _download(entry["url"], archive, entry["sha256"], bridge, spec["title"])
+        log.append("Verified SHA-256")
+        log.append("Unpacking into the private site-packages folder")
+        _extract(archive, target)
+
+        if not _find_dist_info(target, name):
+            raise PipError("The archive did not contain %s" % spec["title"])
+        try:
+            os.remove(archive)
+        except Exception:
+            pass
+        log.append("Installed %s %s" % (spec["title"], spec["version"]))
+        return json.dumps({"ok": True, "installed": [name], "log": log}, ensure_ascii=False)
+    except PipError as exc:
+        return json.dumps({"ok": False, "error": str(exc), "log": log}, ensure_ascii=False)
+    except Exception as exc:
+        return json.dumps(
+            {"ok": False, "error": "Unexpected error: %s" % exc, "log": log},
+            ensure_ascii=False,
+        )
+
+
+def remove_extras_json(name, target):
+    try:
+        spec = _extras_spec(name)
+        target = _safe_target(target)
+        for package in spec.get("remove") or [name]:
+            _uninstall_files(target, package)
+        return json.dumps({"ok": True}, ensure_ascii=False)
+    except Exception as exc:
+        return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+
